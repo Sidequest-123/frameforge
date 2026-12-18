@@ -1,25 +1,29 @@
 # FrameForge
 
-A mobile-friendly front-end prototype for an AI video creation workspace.
+A mobile-friendly AI video workspace with a static website and a separate secure generation API.
 
-## Features
-- Image-to-video and text-to-video project setup
-- Local image preview (the image is not uploaded)
-- Prompt editor and output settings
-- Project preparation and recent-project demo
-- Responsive mobile and desktop layout
+## Current features
+- Text-to-video and image-to-video project setup
+- Local image preview and image upload to the backend only when Generate is pressed
+- Real generation requests through the server-side Wan 2.2 model integration
+- Generation status polling, video preview, and an output link
+- Mobile-friendly layout
 
-## Publish with GitHub Pages
-1. Open repository Settings → Pages.
-2. Under Build and deployment, choose Deploy from a branch.
-3. Select `main` and `/(root)`, then Save.
-4. Wait for GitHub Pages to publish the site.
+## Important: two parts must be deployed
+1. **Website:** GitHub Pages serves `index.html`.
+2. **Backend:** the Node.js app in `server/` must be deployed to a server that supports Node.js. The website cannot generate videos using GitHub Pages alone.
 
-## Important
-This is a front-end prototype, not a functioning video-generation service. The Prepare generation button only prepares a local demo project. Real video generation requires a secure backend connected to a provider API or a self-hosted model. Keep API keys on the server, never in browser JavaScript.
+After deploying the backend, enter its public HTTPS address in the website's **Backend URL** field.
 
-Potential open-source model foundation: https://github.com/Wan-Video/Wan2.2. Review its license, model requirements, and usage terms before integration.
+## Backend setup
+See [server/README.md](server/README.md). The backend requires a Replicate API token stored as a server environment variable named `REPLICATE_API_TOKEN`. Never put the token in `index.html`, commit it to GitHub, or send it in chat.
 
-Only use images and likenesses you have permission to use. Avoid deceptive or non-consensual content.
+Video generation may incur provider charges. Have a parent or guardian review the provider's terms and any billing before enabling paid generation.
 
-FrameForge website deployment test.
+## Provider
+The starter backend uses the Wan 2.2 5B fast model through Replicate for both text-to-video and image-to-video requests. Provider model availability, pricing, input limits, and output retention can change; check the provider's current model page before use.
+
+## Before making this public
+Add user sign-in, per-user quotas, persistent video storage, stronger abuse protection, and clear usage/billing limits. This starter backend is for controlled testing, not an unrestricted public service.
+
+Only upload images and likenesses you have permission to use. Do not create deceptive or non-consensual content.
