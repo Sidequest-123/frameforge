@@ -19,18 +19,63 @@
 <div class="field"><label for="mode">Creation mode</label><select id="mode"><option>Image to video</option><option>Text to video</option></select></div>
 <div class="field" id="uploadField"><label>Reference image</label><div class="upload"><strong>Choose an image you have permission to use</strong><span>PNG, JPG or WEBP · preview stays in this browser</span><br><input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp"><img id="imagePreview" class="preview" alt="Selected image preview"></div></div>
 <div class="field"><label for="prompt">Describe the scene and motion</label><textarea id="prompt" maxlength="1200" placeholder="Example: A paper boat gently floats along a quiet stream. Soft morning light, slow camera push-in, natural movement."></textarea></div>
-<div class="two"><div class="field"><label for="provider">Provider</label><select id="provider"><option>Demo preview (not connected)</option><option>Wan (self-hosted integration)</option><option>Connect another provider</option></select></div><div class="field"><label for="ratio">Aspect ratio</label><select id="ratio"><option>16:9 landscape</option><option>9:16 portrait</option><option>1:1 square</option></select></div></div>
-<div class="two"><div class="field"><label for="duration">Clip length</label><select id="duration"><option>5 seconds</option><option>8 seconds</option><option>10 seconds</option></select></div><div class="field"><label for="quality">Output target</label><select id="quality"><option>Standard preview</option><option>High quality (provider required)</option></select></div></div>
-<button class="primary" id="createBtn">Prepare generation</button><p class="note">Prototype only: this prepares a local project, not a real video. A secure server-side provider integration is required for rendering. Never put private API keys in browser code.</p><div class="status" id="status" role="status"></div>
-</section><section class="panel"><h2>2. Project preview</h2><div class="previewbox" id="previewBox"><div><div class="symbol">✦</div><strong>Your project preview</strong><br><span>Choose a mode, add a prompt, and prepare a project.</span></div></div><div class="section-title"><h2>Project details</h2><span class="pill" id="projectState">Not started</span></div><div class="note" id="details">Your selected settings will appear here.</div></section></div>
+<div class="two"><div class="field"><label for="provider">Provider</label><select id="provider"><option value="wan">Wan video model (via secure backend)</option></select></div><div class="field"><label for="ratio">Aspect ratio</label><select id="ratio"><option>16:9 landscape</option><option>9:16 portrait</option><option>1:1 square</option></select></div></div>
+<div class="field"><label for="apiBase">Backend URL (provided when server is deployed)</label><input id="apiBase" type="url" placeholder="https://your-frameforge-server.example" style="width:100%;background:#0c1426;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px"></div><div class="two"><div class="field"><label for="duration">Clip length</label><select id="duration"><option>5 seconds</option><option>8 seconds</option><option>10 seconds</option></select></div><div class="field"><label for="quality">Output target</label><select id="quality"><option>Standard preview</option><option>High quality (provider required)</option></select></div></div>
+<button class="primary" id="createBtn">Generate video</button><p class="note">Real generation requires the FrameForge backend and a provider account. API keys stay on the server. Video generation may incur charges; do not add payment details or purchase credits without a parent or guardian.</p><div class="status" id="status" role="status"></div>
+</section><section class="panel"><h2>2. Project preview</h2><div class="previewbox" id="previewBox"><div><div class="symbol">✦</div><strong>Your video will appear here</strong><br><span>Connect the backend URL to start a real generation.</span></div></div><div class="section-title"><h2>Project details</h2><span class="pill" id="projectState">Not started</span></div><div class="note" id="details">Your selected settings will appear here.</div></section></div>
 <div class="section-title"><h2>Recent projects</h2><span class="pill">This browser session</span></div><div class="history" id="history"><article><b>No projects yet</b><small>Your prepared projects will appear here.</small></article></div>
 <footer>FrameForge starter · Use only images and likenesses you have permission to use. Do not create deceptive or non-consensual content.</footer></div>
 <script>
 const mode=document.getElementById('mode'),uploadField=document.getElementById('uploadField'),imageInput=document.getElementById('imageInput'),imagePreview=document.getElementById('imagePreview'),promptBox=document.getElementById('prompt'),statusBox=document.getElementById('status'),previewBox=document.getElementById('previewBox');let imageUrl='';
 mode.addEventListener('change',()=>{uploadField.style.display=mode.value==='Image to video'?'block':'none'});
 imageInput.addEventListener('change',()=>{const f=imageInput.files&&imageInput.files[0];if(!f)return;if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(f);imagePreview.src=imageUrl;imagePreview.style.display='block'});
-document.getElementById('createBtn').addEventListener('click',()=>{const prompt=promptBox.value.trim();if(!prompt){statusBox.style.display='block';statusBox.textContent='Add a scene description first.';promptBox.focus();return}if(mode.value==='Image to video'&&!imageInput.files.length){statusBox.style.display='block';statusBox.textContent='Choose a reference image or switch to text-to-video.';return}
-const id='FF-'+Math.random().toString(36).slice(2,7).toUpperCase(),settings={mode:mode.value,provider:document.getElementById('provider').value,ratio:document.getElementById('ratio').value,duration:document.getElementById('duration').value,quality:document.getElementById('quality').value};
-document.getElementById('projectState').textContent='Prepared · '+id;document.getElementById('details').textContent=Object.values(settings).join(' · ');previewBox.innerHTML='<div><div class="symbol">✓</div><strong>Project prepared</strong><br><span>Connect a backend provider to render a real video.</span></div>';statusBox.style.display='block';statusBox.textContent='Project '+id+' prepared locally. No video was generated or uploaded.';
-const history=document.getElementById('history');if(history.querySelector('b')?.textContent==='No projects yet')history.innerHTML='';const card=document.createElement('article'),title=document.createElement('b'),desc=document.createElement('small');title.textContent=id;desc.textContent=settings.mode+' · '+settings.duration+' · '+settings.ratio;card.append(title,desc);history.prepend(card)});
+const apiInput=document.getElementById('apiBase');
+apiInput.value=localStorage.getItem('frameforge_api_base')||'';
+apiInput.addEventListener('change',()=>localStorage.setItem('frameforge_api_base',apiInput.value.trim().replace(/\\/$/,'')));
+function showStatus(message){statusBox.style.display='block';statusBox.textContent=message}
+function fileAsDataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)})}
+async function pollPrediction(base,id,projectId){
+  for(let attempt=0;attempt<120;attempt++){
+    await new Promise(r=>setTimeout(r,5000));
+    const response=await fetch(base+'/api/status/'+encodeURIComponent(id));
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Could not check generation status.');
+    const state=(data.status||'processing').toLowerCase();
+    document.getElementById('projectState').textContent=state+' · '+projectId;
+    showStatus('Generation '+state+'…');
+    if(state==='succeeded'){
+      const videoUrl=Array.isArray(data.output)?data.output.find(x=>typeof x==='string'&&/\\.mp4(\\?|$)/i.test(x))||data.output[0]:data.output;
+      if(!videoUrl)throw new Error('The provider finished but returned no video URL.');
+      previewBox.innerHTML='';
+      const video=document.createElement('video');video.controls=true;video.playsInline=true;video.src=videoUrl;video.style.maxWidth='100%';video.style.maxHeight='420px';previewBox.appendChild(video);
+      const link=document.createElement('a');link.href=videoUrl;link.target='_blank';link.rel='noopener';link.textContent='Open / save generated video';link.style.color='#9fe9d9';link.style.marginTop='12px';previewBox.appendChild(link);
+      showStatus('Video generated successfully. Use the video menu or link to save it.');
+      return;
+    }
+    if(state==='failed'||state==='canceled')throw new Error(data.error||'The provider could not generate this video.');
+  }
+  throw new Error('This generation is taking longer than expected. Check again later.');
+}
+document.getElementById('createBtn').addEventListener('click',async()=>{
+  const prompt=promptBox.value.trim(),base=apiInput.value.trim().replace(/\\/$/,'');
+  if(!prompt){showStatus('Add a scene description first.');promptBox.focus();return}
+  if(!base){showStatus('The backend is not connected yet. Add the deployed backend URL first.');return}
+  if(mode.value==='Image to video'&&!imageInput.files.length){showStatus('Choose a reference image or switch to text-to-video.');return}
+  const button=document.getElementById('createBtn');button.disabled=true;button.textContent='Sending request…';
+  const projectId='FF-'+Math.random().toString(36).slice(2,7).toUpperCase();
+  try{
+    const payload={mode:mode.value==='Image to video'?'image':'text',prompt,aspectRatio:document.getElementById('ratio').value.startsWith('9:16')?'9:16':document.getElementById('ratio').value.startsWith('1:1')?'1:1':'16:9'};
+    if(payload.mode==='image'){const file=imageInput.files[0];if(file.size>4*1024*1024)throw new Error('Please choose an image smaller than 4 MB.');payload.imageData=await fileAsDataUrl(file)}
+    const response=await fetch(base+'/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||'The backend rejected the request.');
+    document.getElementById('projectState').textContent='processing · '+projectId;
+    document.getElementById('details').textContent=payload.mode+' to video · '+payload.aspectRatio+' · '+projectId;
+    previewBox.innerHTML='<div><div class="symbol">⏳</div><strong>Generation in progress</strong><br><span>Keep this page open while FrameForge checks the job.</span></div>';
+    showStatus('Request accepted. Waiting for the video provider…');
+    await pollPrediction(base,data.id,projectId);
+    const history=document.getElementById('history');if(history.querySelector('b')?.textContent==='No projects yet')history.innerHTML='';
+    const card=document.createElement('article'),title=document.createElement('b'),desc=document.createElement('small');title.textContent=projectId;desc.textContent=payload.mode+' to video · '+payload.aspectRatio+' · completed';card.append(title,desc);history.prepend(card);
+  }catch(error){showStatus('Generation did not complete: '+error.message);document.getElementById('projectState').textContent='Error';}
+  finally{button.disabled=false;button.textContent='Generate video'}
+});
 </script></body></html>
