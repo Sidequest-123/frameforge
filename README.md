@@ -21,3 +21,5 @@ This is a front-end prototype, not a functioning video-generation service. The P
 Potential open-source model foundation: https://github.com/Wan-Video/Wan2.2. Review its license, model requirements, and usage terms before integration.
 
 Only use images and likenesses you have permission to use. Avoid deceptive or non-consensual content.
+
+FrameForge website deployment test.
